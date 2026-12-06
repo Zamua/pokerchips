@@ -1,7 +1,7 @@
 import { describe as group, expect, it } from 'vitest';
 import type { Entry } from '../../../domain/ledger.js';
 import { CODE_LENGTH, MAX_SEATS, MAX_SIDE_POTS, NAME_MAX, sidePotId } from '../../../domain/values.js';
-import { ago, describe, emphasize, initial, potName, quickChips, sentence, showCode, when } from './text.js';
+import { ago, describe, emphasize, initial, lostSeat, potName, quickChips, sentence, showCode, when } from './text.js';
 
 const base = { seq: 1, at: 0, by: 'ben', byName: 'Ben' } as const;
 
@@ -82,5 +82,17 @@ group('limits and pots', () => {
   it('names pots by the domain\'s ids', () => {
     expect(potName('main')).toBe('main pot');
     expect(potName(sidePotId(3))).toBe('side pot 3');
+  });
+});
+
+group('a lost seat', () => {
+  it('tells a seat taken over by another device from one the host removed', () => {
+    expect(lostSeat([{ name: 'Ana' }, { name: 'ben' }], 'Ben')).toMatch(/held on another device/);
+    expect(lostSeat([{ name: 'Ana' }], 'Ben')).toMatch(/host removed your seat/);
+  });
+
+  it('says the table is gone, or that the seat is, when the table cannot be read', () => {
+    expect(lostSeat('not-found', 'Ben')).toBe(sentence('not-found'));
+    expect(lostSeat('network', 'Ben')).toBe('This phone no longer holds a seat at this table.');
   });
 });

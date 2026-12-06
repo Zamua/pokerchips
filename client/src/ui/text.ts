@@ -1,6 +1,6 @@
 import type { ErrorCode } from '../../../domain/errors.js';
 import type { Entry } from '../../../domain/ledger.js';
-import { CODE_LENGTH, MAIN_POT, MAX_SEATS, MAX_SIDE_POTS, NAME_MAX, sidePotNumber } from '../../../domain/values.js';
+import { CODE_LENGTH, MAIN_POT, MAX_SEATS, MAX_SIDE_POTS, NAME_MAX, sameName, sidePotNumber } from '../../../domain/values.js';
 
 const SENTENCES: Record<ErrorCode | 'network', string> = {
   'bad-name': `Names are 1 to ${NAME_MAX} letters, digits, spaces or - _ ' .`,
@@ -25,6 +25,20 @@ const SENTENCES: Record<ErrorCode | 'network', string> = {
 };
 
 export const sentence = (code: ErrorCode | 'network') => SENTENCES[code];
+
+/**
+ * Why this phone lost its seat, from a fresh look at the table (its seats, or
+ * why the look failed). The table keeps no record of old keys, so a seat still
+ * under this phone's name was taken over by another device, and one gone was
+ * removed by the host.
+ */
+export function lostSeat(table: readonly { name: string }[] | ErrorCode | 'network', name: string): string {
+  if (table === 'not-found') return sentence('not-found');
+  if (typeof table === 'string') return 'This phone no longer holds a seat at this table.';
+  return table.some((s) => sameName(s.name, name))
+    ? 'This seat is now held on another device. Join again to take it back.'
+    : 'The host removed your seat. Join again to sit back down.';
+}
 
 export const chips = (n: number) => n.toLocaleString('en-US');
 
