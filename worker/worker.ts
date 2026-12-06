@@ -85,13 +85,39 @@ function originAllowed(request: Request, url: URL, env: Env): boolean {
   return env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).includes(origin);
 }
 
-/** The body as JSON, or undefined when it is too large or not JSON; the request parsers refuse undefined. */
+/** The body as JSON, or undefined when it is over MAX_BODY bytes or not JSON; the request parsers refuse undefined. */
 async function readJson(request: Request): Promise<unknown> {
-  const text = await request.text();
-  if (text.length > MAX_BODY) return undefined;
+  const text = await readBounded(request);
+  if (text === undefined) return undefined;
   try {
     return JSON.parse(text);
   } catch {
     return undefined;
   }
+}
+
+/** The body as text, reading no more than MAX_BODY bytes; undefined past that. */
+async function readBounded(request: Request): Promise<string | undefined> {
+  if (Number(request.headers.get('Content-Length') ?? 0) > MAX_BODY) return undefined;
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    body.set(c, at);
+    at += c.byteLength;
+  }
+  return new TextDecoder().decode(body);
 }
