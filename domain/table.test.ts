@@ -63,6 +63,9 @@ describe('opening and joining', () => {
     let t = table();
     for (let i = 3; i < MAX_SEATS; i++) t = ok(join(t, { name: name(`p${i}`), seatId: id(`s${i}`), keyHash: `k${i}`, now: T0 })).table;
     expect(join(t, { name: name('late'), seatId: id('z'), keyHash: 'kz', now: T0 })).toEqual({ ok: false, code: 'table-full' });
+    const claimed = ok(join(depart(t, id('ben'), T0), { name: name('Ben'), seatId: id('z'), keyHash: 'kz', now: T0 }));
+    expect(claimed.seat).toBe('ben');
+    expect(claimed.table.seats).toHaveLength(MAX_SEATS);
   });
 });
 
@@ -74,6 +77,14 @@ describe('moving chips', () => {
     t = ok(run(t, 'cara', { type: 'collect', pot: 'main' })).table;
     expect([stack(t, 'cara'), pot(t)]).toEqual([1300, 0]);
     expect(inPlay(t)).toBe(3000);
+  });
+
+  it('collects part of a pot, leaving the rest for others', () => {
+    let t = ok(run(table(), 'ben', { type: 'bet', pot: 'main', amount: 300 })).table;
+    t = ok(run(t, 'cara', { type: 'collect', pot: 'main', amount: 120 })).table;
+    expect([stack(t, 'cara'), pot(t)]).toEqual([1120, 180]);
+    t = ok(run(t, 'ana', { type: 'collect', pot: 'main' })).table;
+    expect([stack(t, 'ana'), pot(t)]).toEqual([1180, 0]);
   });
 
   it('refuses a bet larger than the stack, a bad amount, or an unknown pot', () => {
@@ -125,6 +136,22 @@ describe('undo', () => {
     expect(o.entries).toMatchObject([{ kind: 'undo', of: seq }]);
     expect(o.table.undoable).toBeNull();
     expect(run(o.table, 'ben', { type: 'undo', seq })).toEqual({ ok: false, code: 'not-undoable' });
+  });
+
+  it('puts every stack and pot back exactly, whatever kind of entry it reverses', () => {
+    const bet = ok(run(table(), 'ben', { type: 'bet', pot: 'main', amount: 301 })).table;
+    const steps: [Table, string, Plain<Command>][] = [
+      [bet, 'cara', { type: 'collect', pot: 'main', amount: 200 }],
+      [bet, 'ana', { type: 'split', pot: 'main', seats: ['ben', 'cara'] }],
+      [bet, 'ana', { type: 'clear' }],
+      [table(), 'ben', { type: 'adjust', delta: 400, reason: 'rebuy' }],
+      [table(), 'ana', { type: 'adjust', seat: 'cara', delta: -250, reason: 'cashout' }],
+    ];
+    for (const [before, actor, cmd] of steps) {
+      const after = ok(run(before, actor, cmd)).table;
+      const undone = ok(run(after, actor, { type: 'undo', seq: after.seq })).table;
+      expect([undone.seats.map((s) => s.stack), undone.pots]).toEqual([before.seats.map((s) => s.stack), before.pots]);
+    }
   });
 
   it('closes the window once a later chip entry exists, but not for a pot opening', () => {
@@ -184,6 +211,14 @@ describe('host', () => {
     const t = ok(run(table(), 'ana', { type: 'handOver', seat: 'cara' })).table;
     expect(t.host).toBe('cara');
     expect(run(t, 'ana', { type: 'openPot' })).toEqual({ ok: false, code: 'not-host' });
+  });
+
+  it('records nothing when the host hands the role to itself or claims it, and refuses an unknown seat', () => {
+    const t = table();
+    expect(ok(run(t, 'ana', { type: 'handOver', seat: 'ana' }))).toEqual({ ok: true, table: t, entries: [] });
+    expect(ok(run(t, 'ana', { type: 'claimHost' }))).toEqual({ ok: true, table: t, entries: [] });
+    expect(run(t, 'ana', { type: 'handOver', seat: 'nobody' })).toEqual({ ok: false, code: 'no-such-seat' });
+    expect(run(t, 'ben', { type: 'handOver', seat: 'cara' })).toEqual({ ok: false, code: 'not-host' });
   });
 
   it('can be claimed only after the host has been away long enough', () => {
