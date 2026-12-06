@@ -2,7 +2,7 @@ import { SELF, env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare
 import { describe, expect, it, vi } from 'vitest';
 import { IDLE_LIFETIME_MS, MAX_SEATS } from '../domain/values.js';
 import type { ServerFrame, TableView } from '../protocol/frames.js';
-import { CAPS, MAX_FRAME, MAX_SOCKETS, SOURCE_WINDOW_MS } from './limits.js';
+import { CAPS, MAX_BODY, MAX_FRAME, MAX_SOCKETS, SOURCE_WINDOW_MS } from './limits.js';
 import { tableService } from './TableCell.js';
 import worker from './worker.js';
 
@@ -246,6 +246,27 @@ describe('abuse limits', () => {
   const closing = (c: Client) => new Promise<CloseEvent>((resolve) => c.ws.addEventListener('close', resolve));
   const hostFrom = (ip: string) => ({ 'CF-Connecting-IP': ip });
   const openFrom = (ip: string) => call('/api/tables', { name: 'Ana', buyIn: 1000 }, hostFrom(ip));
+
+  it('refuses a body over the cap in bytes, however it is sent, and reads one at the cap', async () => {
+    const sized = (bytes: number) => {
+      const head = JSON.stringify({ name: 'Ana', buyIn: 1000, pad: '' });
+      return head.slice(0, -2) + 'é'.repeat(Math.floor((bytes - head.length) / 2)) + head.slice(-2);
+    };
+    const post = (body: BodyInit) => SELF.fetch(`${BASE}/api/tables`, { method: 'POST', body });
+    const atCap = sized(MAX_BODY);
+    expect(new TextEncoder().encode(atCap).length).toBeLessThanOrEqual(MAX_BODY);
+    expect((await post(atCap)).status).toBe(201);
+    const over = sized(MAX_BODY + 4);
+    expect(over.length).toBeLessThan(MAX_BODY);
+    expect((await post(over)).status).toBe(400);
+    const streamed = new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(over));
+        c.close();
+      },
+    });
+    expect((await post(streamed)).status).toBe(400);
+  });
 
   it('keeps the largest real frame under the frame cap', () => {
     const op = 'a'.repeat(64);
