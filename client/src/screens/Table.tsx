@@ -163,7 +163,7 @@ export function Table({ code, seatKey, onLost }: { code: string; seatKey: string
                 <ExportIcon size={18} weight="bold" />
               </span>
             </button>
-            <Connection status={t.status} onRetry={t.retry} />
+            <Connection status={t.status} pending={t.pending} onRetry={t.retry} />
           </header>
 
           {state && me ? (
@@ -278,12 +278,24 @@ export function Table({ code, seatKey, onLost }: { code: string; seatKey: string
   );
 }
 
-function Connection({ status, onRetry }: { status: Status; onRetry(): void }) {
+/** The link's state, and while it is down, how many commands wait to go through. */
+function Connection({ status, pending, onRetry }: { status: Status; pending: number; onRetry(): void }) {
+  const waiting = status !== 'online' && pending > 0 ? `${pending} to send` : null;
+  // A number badge keeps the chip narrow on a phone; the words are there for screen readers.
+  const badge = waiting && (
+    <>
+      <span className="count" aria-hidden="true">
+        {pending}
+      </span>
+      <span className="sr-only">, {waiting}</span>
+    </>
+  );
   if (status === 'offline' || status === 'denied') {
     return (
-      <button className="live off" onClick={onRetry} aria-label="Offline. Retry" data-testid="connection">
+      <button className="live off" onClick={onRetry} aria-label={`Offline${waiting ? `, ${waiting}` : ''}. Retry`} data-testid="connection">
         <span className="dot" />
         Offline
+        {badge}
         <ArrowsClockwiseIcon size={16} weight="bold" />
       </button>
     );
@@ -293,6 +305,7 @@ function Connection({ status, onRetry }: { status: Status; onRetry(): void }) {
     <div className={`live${status === 'online' ? '' : ' wait'}`} role="status" aria-live="polite" data-testid="connection">
       <span className="dot" />
       {label}
+      {badge}
     </div>
   );
 }

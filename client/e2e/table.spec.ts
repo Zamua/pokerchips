@@ -70,7 +70,10 @@ test('two players through a hand: bet, undo, win, split, a host action, a reconn
   await expect(guest.getByTestId('connection')).toHaveText(/Reconnecting|Offline/, { timeout: 15_000 });
   await bet(guest, 25);
   // WebKit's emulated offline does not block new WebSockets, so there the bet can land before the network returns.
-  if (browserName === 'chromium') await expect(pot(host)).toHaveText('49');
+  if (browserName === 'chromium') {
+    await expect(pot(host)).toHaveText('49');
+    await expect(guest.getByTestId('connection')).toContainText('1 to send');
+  }
   await guestContext.setOffline(false);
   await expect(live(guest)).toBeVisible({ timeout: 15_000 });
   await expect(pot(host)).toHaveText('74');

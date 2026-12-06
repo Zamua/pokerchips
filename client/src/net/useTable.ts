@@ -12,6 +12,8 @@ export interface TableConnection {
   state: TableView | null;
   seatId: string | null;
   status: Status;
+  /** Commands made but not yet answered by the table. */
+  pending: number;
   send(cmd: Command): Promise<Answer>;
   /** Reconnect now, as after giving up offline. */
   retry(): void;
@@ -24,6 +26,7 @@ export function useTable(code: string, seatKey: string): TableConnection {
   const [state, setState] = useState<TableView | null>(null);
   const [seatId, setSeatId] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>('connecting');
+  const [pending, setPending] = useState(0);
   const socket = useRef<TableSocket | null>(null);
 
   useEffect(() => {
@@ -41,6 +44,7 @@ export function useTable(code: string, seatKey: string): TableConnection {
         }
       },
       onStatus: setStatus,
+      onPending: setPending,
     });
     socket.current = ts;
     ts.start();
@@ -61,12 +65,12 @@ export function useTable(code: string, seatKey: string): TableConnection {
   }, [code, seatKey]);
 
   const send = useCallback(
-    (cmd: Command) => socket.current?.command(cmd) ?? Promise.resolve<Answer>({ ok: false, code: 'not-found' }),
+    (cmd: Command) => socket.current?.command(cmd) ?? Promise.resolve<Answer>({ ok: false, code: 'ended' }),
     [],
   );
 
   const retry = useCallback(() => socket.current?.resume(), []);
   const history = useCallback((before: number) => socket.current?.history(before) ?? Promise.resolve(null), []);
 
-  return { state, seatId, status, send, retry, history };
+  return { state, seatId, status, pending, send, retry, history };
 }

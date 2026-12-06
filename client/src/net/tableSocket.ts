@@ -32,6 +32,8 @@ export interface TableSocketOptions {
   device?: string | null;
   onState(state: TableView, seatId: string): void;
   onStatus(status: Status): void;
+  /** How many commands wait for the table's answer, each time that changes. */
+  onPending?(count: number): void;
   open?: (url: string) => SocketLike;
   random?: () => number;
   newOp?: () => string;
@@ -99,6 +101,7 @@ export class TableSocket {
         return;
       }
       this.held.push({ op: (this.o.newOp ?? newOp)(), cmd, resolve, sent: false });
+      this.o.onPending?.(this.held.length);
       this.pump();
     });
   }
@@ -153,6 +156,7 @@ export class TableSocket {
         return;
       case 'refuse-held':
         for (const h of this.held.splice(0)) h.resolve({ ok: false, code: 'ended' });
+        this.o.onPending?.(0);
         return;
       case 'end-history':
         this.endHistory(null);
@@ -209,6 +213,7 @@ export class TableSocket {
           return;
         }
         const [h] = this.held.splice(i, 1);
+        this.o.onPending?.(this.held.length);
         h.resolve(frame.t === 'ack' ? { ok: true, seq: frame.seq } : { ok: false, code: frame.code });
         return;
       }

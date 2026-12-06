@@ -39,12 +39,14 @@ function harness() {
   const sockets: FakeSocket[] = [];
   const statuses: Status[] = [];
   const states: TableView[] = [];
+  const pending: number[] = [];
   let n = 0;
   const ts = new TableSocket({
     url: 'wss://x/api/tables/abcd1234/socket',
     seatKey: 'k'.repeat(32),
     onState: (s) => states.push(s),
     onStatus: (s) => statuses.push(s),
+    onPending: (c) => pending.push(c),
     open: () => {
       const s = new FakeSocket();
       sockets.push(s);
@@ -58,7 +60,7 @@ function harness() {
     last().open();
     last().receive({ t: 'welcome', seatId: 'me', state: view });
   };
-  return { ts, sockets, statuses, states, last, welcome };
+  return { ts, sockets, statuses, states, pending, last, welcome };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -130,6 +132,19 @@ describe('TableSocket', () => {
     expect(ops()).toHaveLength(2 * SEND_LIMIT);
     vi.advanceTimersByTime(1_000);
     expect(ops()).toEqual(Array.from({ length: 20 }, (_, i) => `op${i + 1}`));
+  });
+
+  it('counts the commands waiting for an answer as they are made, answered, or dropped', () => {
+    const h = harness();
+    h.ts.start();
+    void h.ts.command({ type: 'openPot' });
+    void h.ts.command({ type: 'openPot' });
+    h.welcome();
+    h.last().receive({ t: 'ack', op: 'op1', seq: 9 });
+    h.last().receive({ t: 'nack', op: 'op2', code: 'rate-limited' });
+    void h.ts.command({ type: 'openPot' });
+    h.ts.stop();
+    expect(h.pending).toEqual([1, 2, 1, 2, 0]);
   });
 
   it('sends a command again when the table drops it as rate-limited, and answers it only once applied', async () => {
