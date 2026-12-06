@@ -23,9 +23,10 @@ function read(): RecentTable[] {
   }
 }
 
+/** Keeps the LIMIT tables opened most recently, so a table in use is never the one dropped. */
 function write(tables: RecentTable[]): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(tables.slice(0, LIMIT)));
+    localStorage.setItem(KEY, JSON.stringify([...tables].sort((a, b) => b.openedAt - a.openedAt).slice(0, LIMIT)));
   } catch {
     // Private mode or full storage: the table still works, it just is not remembered.
   }
