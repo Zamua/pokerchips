@@ -26,7 +26,7 @@ jobs:
       matrix:
         browser: [chromium, webkit]
     # Browsers and their system libraries come in the image; keep its tag on the @playwright/test version.
-    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    container: mcr.microsoft.com/playwright:v1.65.2-noble
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
