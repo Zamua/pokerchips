@@ -227,7 +227,8 @@ Stable codes, each shown to the player as a sentence by the client:
   the screen is leaving. A denied seat sends the phone back to join with the
   reason: the table is gone, the seat is held on another device (a seat under
   this phone's name is still there), or the host removed it. A
-  connection indicator shows connected, reconnecting, or offline.
+  connection indicator shows connected, reconnecting, or offline, and while
+  not connected, how many commands wait to be sent.
 - **Screens.** Landing (open a table, join with a code, recent tables),
   open-a-table (name, buy-in presets 500, 1,000, 2,000, 5,000, 10,000 or a
   custom amount), join (code, name, and one-tap claim of an away seat), and
