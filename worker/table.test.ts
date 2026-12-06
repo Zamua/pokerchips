@@ -470,40 +470,6 @@ describe('expiry', () => {
   });
 });
 
-describe('moving a version 2 room in', () => {
-  const room = (id: string) => ({
-    id,
-    createdAt: Date.now() - 10_000,
-    creatorId: '00000001-aaaa-4bbb-8ccc-dddddddddddd',
-    settings: { startingChips: 1000 },
-    players: [
-      { id: '00000001-aaaa-4bbb-8ccc-dddddddddddd', name: 'Ana', chips: 900 },
-      { id: '00000002-aaaa-4bbb-8ccc-dddddddddddd', name: 'Ben', chips: 1100 },
-    ],
-    pots: [{ id: 'main', amount: 0 }],
-    sidePotCounter: 0,
-    activityLog: [{ message: 'Ana created the room', createdAt: Date.now() - 10_000 }],
-    lastActivityAt: Date.now() - 5_000,
-  });
-
-  it('imports through the binding only, once, and the seats are claimed by name', async () => {
-    const code = 'm1gr4t3d';
-    expect((await call(`/api/tables/${code}/import`, { room: room(code) })).status).toBe(404);
-    const stub = env.TABLES.get(env.TABLES.idFromName(code));
-    const post = (body: unknown) => stub.fetch('https://table/import', { method: 'POST', body: JSON.stringify(body) });
-    expect((await post({ room: room('0therc0d') })).status).toBe(400);
-    const first = await post({ room: room(code) });
-    expect(first.status).toBe(201);
-    expect(await first.json()).toEqual({ code, seats: 2 });
-    expect((await post({ room: room(code) })).status).toBe(409);
-    expect((await call(`/api/tables/${code}`)).body).toEqual({ code, seats: [{ name: 'Ana', here: false }, { name: 'Ben', here: false }] });
-    const ben = await joinTable(code, 'Ben');
-    const c = await Client.seated(code, ben.seatKey);
-    const welcome = c.frames.find((f) => f.t === 'welcome') as Extract<ServerFrame, { t: 'welcome' }>;
-    expect(stackOf(welcome.state, 'Ben')).toBe(1100);
-  });
-});
-
 describe('storage cost', () => {
   /** Storage that tallies the SQLite rows read through it while `body` runs. */
   function counting(real: DurableObjectStorage) {

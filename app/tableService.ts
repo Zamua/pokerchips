@@ -1,5 +1,4 @@
 import type { ErrorCode } from '../domain/errors.js';
-import { type LegacyRoom, importLegacy } from '../domain/legacy.js';
 import type { Entry } from '../domain/ledger.js';
 import { type Command, type SeatOutcome, type Table, arrive, execute, join, openTable, seatByKeyHash, settle } from '../domain/table.js';
 import { IDLE_LIFETIME_MS, LEDGER_TAIL, type SeatId, type TableCode } from '../domain/values.js';
@@ -42,15 +41,6 @@ export class TableService {
     const seated = this.seat(o, seatKey);
     if (seated.ok) this.publish();
     return seated;
-  }
-
-  /** A version 2 room, into a table that does not exist yet. */
-  importLegacy(room: LegacyRoom): { ok: true; seats: number } | { ok: false; code: ErrorCode | 'exists'; detail?: string } {
-    if (this.store.load()) return { ok: false, code: 'exists' };
-    const o = importLegacy(room, this.clock.now());
-    if (!o.ok) return o;
-    this.store.save(o.table, o.entries);
-    return { ok: true, seats: o.table.seats.length };
   }
 
   info(): { code: TableCode; seats: { name: string; here: boolean }[] } | null {

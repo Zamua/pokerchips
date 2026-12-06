@@ -63,14 +63,6 @@ export class TableCell extends DurableObject<Env> {
       await this.arm();
       return json({ code: code.value, seatId: seated.seatId, seatKey: seated.seatKey }, 201);
     }
-    if (pathname === CELL_ROUTES.import) {
-      const room = body.room as Record<string, unknown> | undefined;
-      if (!room || (this.ctx.id.name !== undefined && room.id !== this.ctx.id.name)) return json({ error: 'bad-code' }, 400);
-      const done = this.service.importLegacy(room);
-      if (!done.ok) return json({ error: done.code, detail: done.detail }, STATUS[done.code] ?? 400);
-      await this.arm();
-      return json({ code: room.id, seats: done.seats }, 201);
-    }
     if (pathname === CELL_ROUTES.seats) {
       const req = parseJoinRequest(body);
       if (!req.ok) return json({ error: req.code }, 400);

@@ -19,6 +19,11 @@ describe('adopting version 2 recent rooms', () => {
     ]);
   });
 
+  it('cuts a long name to the version 3 length', () => {
+    const long = JSON.stringify([{ roomId: 'mnop3456', playerName: 'x'.repeat(30), lastVisited: 50 }]);
+    expect(parseLegacy(long)).toEqual([{ code: 'mnop3456', name: 'x'.repeat(20), openedAt: 50 }]);
+  });
+
   it('reads nothing from a missing or broken value', () => {
     expect(parseLegacy(null)).toEqual([]);
     expect(parseLegacy('{')).toEqual([]);

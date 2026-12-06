@@ -1,5 +1,4 @@
-import { cleanName } from '../../../domain/legacy.js';
-import { parseTableCode } from '../../../domain/values.js';
+import { NAME_MAX, dropNameChars, parseTableCode } from '../../../domain/values.js';
 import type { RecentTable } from './recent.js';
 
 /**
@@ -8,6 +7,11 @@ import type { RecentTable } from './recent.js';
  * opening one joins by name, which claims that seat, and drops the entry.
  */
 export const LEGACY_KEY = 'pokerChipsRecentRooms';
+
+/** A version 2 name made valid: spaces collapsed, other characters dropped, cut to length; empty when nothing is left. */
+function cleanName(raw: string): string {
+  return dropNameChars(raw.replace(/\s+/g, ' ')).trim().slice(0, NAME_MAX).trim();
+}
 
 export interface LegacyTable {
   code: string;
@@ -30,7 +34,7 @@ export function parseLegacy(raw: string | null): LegacyTable[] {
     const parsed = parseTableCode(r?.roomId);
     if (!parsed.ok || out.some((t) => t.code === parsed.value)) continue;
     const code = parsed.value;
-    const name = typeof r.playerName === 'string' && /[a-zA-Z0-9]/.test(r.playerName) ? cleanName(r.playerName, 0) : '';
+    const name = typeof r.playerName === 'string' && /[a-zA-Z0-9]/.test(r.playerName) ? cleanName(r.playerName) : '';
     const openedAt = Number.isSafeInteger(r.lastVisited) && (r.lastVisited as number) > 0 ? (r.lastVisited as number) : 0;
     out.push({ code, name, openedAt });
   }

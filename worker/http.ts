@@ -8,7 +8,6 @@ export const CELL_ROUTES = {
   info: '/info',
   seats: '/seats',
   socket: '/socket',
-  import: '/import',
 } as const;
 
 export const cellUrl = (route: keyof typeof CELL_ROUTES) => `https://table${CELL_ROUTES[route]}`;
