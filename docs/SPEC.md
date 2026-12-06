@@ -220,11 +220,13 @@ Stable codes, each shown to the player as a sentence by the client:
   welcomed within 15 seconds as dropped, reconnects with
   exponential backoff (500 ms doubling to 30 s, 50 to 100% jitter), reconnects
   at once when the app returns to the foreground, and holds commands made
-  while disconnected (up to 100) to send after the next `welcome`; once the
-  seat is denied or the table left, a command is dropped at once, without an
-  error, since the screen is leaving. A denied seat sends the phone back to
-  join with the reason: the table is gone, the seat is held on another device
-  (a seat under this phone's name is still there), or the host removed it. A
+  while disconnected (up to 100) to send after the next `welcome`, in order
+  and no more than 8 a second; a command the table refuses as `rate-limited`
+  is sent again a second later rather than reported. Once the seat is denied
+  or the table left, a command is dropped at once, without an error, since
+  the screen is leaving. A denied seat sends the phone back to join with the
+  reason: the table is gone, the seat is held on another device (a seat under
+  this phone's name is still there), or the host removed it. A
   connection indicator shows connected, reconnecting, or offline.
 - **Screens.** Landing (open a table, join with a code, recent tables),
   open-a-table (name, buy-in presets 500, 1,000, 2,000, 5,000, 10,000 or a
