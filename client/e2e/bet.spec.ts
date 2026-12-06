@@ -71,6 +71,23 @@ test('the tray is the stack in chips, and a used-up value gets change from a lar
   await left('500', 1);
 });
 
+test('the drawer holds focus while open and gives it back on close', async ({ page }) => {
+  await openTable(page, 'Maya');
+  const opener = page.getByRole('button', { name: 'Bet', exact: true });
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const drawer = page.getByRole('dialog', { name: 'Bet' });
+  await expect(drawer).toBeFocused();
+  const inside = () => drawer.evaluate((el) => el.contains(document.activeElement) && document.activeElement !== el);
+  await page.keyboard.press('Shift+Tab');
+  expect(await inside()).toBe(true);
+  await page.keyboard.press('Tab');
+  await expect(drawer.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
 test('the drawer keeps its size as chips go in and come back', async ({ page }) => {
   await openTable(page, 'Maya');
   const { drawer, chip } = await openBet(page);

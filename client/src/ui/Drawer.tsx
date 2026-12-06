@@ -28,10 +28,18 @@ export function Drawer({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
+      else if (e.key === 'Tab') keepFocusIn(sheet.current!, e);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  // A modal takes focus while open and gives it back to whatever had it.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    sheet.current!.focus({ preventScroll: true });
+    return () => before?.focus({ preventScroll: true });
+  }, []);
 
   const closing = useRef(onClose);
   useEffect(() => {
@@ -42,7 +50,7 @@ export function Drawer({
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <section className="drawer" ref={sheet} role="dialog" aria-modal="true" aria-label={label}>
+      <section className="drawer" ref={sheet} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
         <div className="wrap">
           <div className="grab" />
           <div className="dh">
@@ -62,6 +70,25 @@ export function Drawer({
       </section>
     </>
   );
+}
+
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
+
+/** Wraps Tab and Shift+Tab around the sheet's controls, so focus never leaves for the page behind it. */
+function keepFocusIn(sheet: HTMLElement, e: KeyboardEvent): void {
+  const all = [...sheet.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  if (all.length === 0) return;
+  const first = all[0];
+  const last = all[all.length - 1];
+  const at = document.activeElement;
+  const inside = sheet.contains(at);
+  if (e.shiftKey && (!inside || at === first || at === sheet)) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && (!inside || at === last)) {
+    e.preventDefault();
+    first.focus();
+  }
 }
 
 /** How far down, as a share of the sheet's height, or how fast, in px per ms, a pull must go to close. */
