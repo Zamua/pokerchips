@@ -6,8 +6,8 @@ type Brand<B extends string> = string & { readonly [brand]: B };
 
 export type TableCode = Brand<'TableCode'>;
 export type SeatName = Brand<'SeatName'>;
-export type SeatId = string;
-export type PotId = string;
+export type SeatId = Brand<'SeatId'>;
+export type PotId = Brand<'PotId'>;
 export type Chips = number;
 
 export const MAX_SEATS = 24;
@@ -17,7 +17,7 @@ export const BUY_IN_MAX = 1_000_000;
 export const HOST_CLAIM_AFTER_MS = 10 * 60_000;
 export const IDLE_LIFETIME_MS = 30 * 24 * 60 * 60_000;
 export const LEDGER_TAIL = 50;
-export const MAIN_POT: PotId = 'main';
+export const MAIN_POT = 'main' as PotId;
 export const CODE_LENGTH = 8;
 export const NAME_MAX = 20;
 
@@ -74,7 +74,7 @@ export function isPotId(input: unknown): input is PotId {
   return typeof input === 'string' && (input === MAIN_POT || SIDE_POT.test(input));
 }
 
-export const sidePotId = (n: number): PotId => `side-${n}`;
+export const sidePotId = (n: number) => `side-${n}` as PotId;
 
 /** The number of a side pot, or null for the main pot or anything that is not a pot id. */
 export function sidePotNumber(id: string): number | null {

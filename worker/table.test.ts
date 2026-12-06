@@ -1,6 +1,6 @@
 import { SELF, env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it, vi } from 'vitest';
-import { IDLE_LIFETIME_MS, MAX_SEATS } from '../domain/values.js';
+import { IDLE_LIFETIME_MS, MAIN_POT, MAX_SEATS, type SeatId } from '../domain/values.js';
 import type { ServerFrame, TableView } from '../protocol/frames.js';
 import { CAPS, MAX_BODY, MAX_FRAME, MAX_SOCKETS, SOURCE_WINDOW_MS } from './limits.js';
 import { tableService } from './TableCell.js';
@@ -523,7 +523,7 @@ describe('storage cost', () => {
       const { storage, rowsRead } = counting(state.storage);
       const service = tableService(storage, quiet);
       service.view(); // a running cell holds the table and its ledger tail in memory
-      const bet = (i: number, op: string) => service.command(i % 2 ? t.seatId : b.seatId, op, { type: 'bet', pot: 'main', amount: 1 });
+      const bet = (i: number, op: string) => service.command((i % 2 ? t.seatId : b.seatId) as SeatId, op, { type: 'bet', pot: MAIN_POT, amount: 1 });
       const tenBets = (tag: string) => Array.from({ length: 10 }, (_, i) => rowsRead(() => bet(i, `${tag}${i}`)));
       const early = tenBets('early');
       for (let i = 0; i < 300; i++) bet(i, `warm${i}`);
@@ -541,7 +541,7 @@ describe('storage cost', () => {
     const t = await openTable();
     await runInDurableObject(env.TABLES.get(env.TABLES.idFromName(t.code)), async (_cell, state) => {
       const service = tableService(state.storage, quiet);
-      const bet = (op: string) => service.command(t.seatId, op, { type: 'bet', pot: 'main', amount: 1 });
+      const bet = (op: string) => service.command(t.seatId as SeatId, op, { type: 'bet', pot: MAIN_POT, amount: 1 });
       bet('a');
       const next = service.view()!.seq + 1;
       state.storage.sql.exec('INSERT INTO ledger (seq, json) VALUES (?, ?)', next, '{}');

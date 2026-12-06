@@ -19,7 +19,7 @@ import { useRef, useState } from 'react';
 import type { Entry } from '../../../domain/ledger.js';
 import type { Command } from '../../../domain/table.js';
 import { hostClaimable } from '../../../domain/table.js';
-import { LEDGER_TAIL, MAIN_POT, MAX_SIDE_POTS } from '../../../domain/values.js';
+import { LEDGER_TAIL, MAIN_POT, MAX_SIDE_POTS, type SeatId } from '../../../domain/values.js';
 import { type SeatView, type TableView, isHere } from '../../../protocol/frames.js';
 import { ChipTop } from '../ui/Chip.js';
 import { Drawer } from '../ui/Drawer.js';
@@ -138,7 +138,7 @@ export function PlayersSheet({
   now: number;
   onClose(): void;
   run: Run;
-  onAdjust(seat: string): void;
+  onAdjust(seat: SeatId): void;
 }) {
   const isHost = state.host === me;
   const host = state.seats.find((s) => s.id === state.host);

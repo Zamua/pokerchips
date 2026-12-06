@@ -1,6 +1,6 @@
 import { PokerChipIcon } from '@phosphor-icons/react';
 import { useEffect, useReducer, useState } from 'react';
-import { MAIN_POT } from '../../../domain/values.js';
+import { MAIN_POT, type PotId } from '../../../domain/values.js';
 import type { SeatView, TableView } from '../../../protocol/frames.js';
 import { type BetMode, profile } from '../store/profile.js';
 import { Drawer, PotPicker, confirmClass } from '../ui/Drawer.js';
@@ -17,9 +17,9 @@ export function BetDrawer({
 }: {
   state: TableView;
   me: SeatView;
-  pot: string;
+  pot: PotId;
   onClose(): void;
-  onBet(pot: string, amount: number): void;
+  onBet(pot: PotId, amount: number): void;
 }) {
   const [chosen, setPot] = useState(initialPot);
   const [b, dispatch] = useReducer(bet, null, () => startBet(me.stack, quickChips(state.buyIn)));

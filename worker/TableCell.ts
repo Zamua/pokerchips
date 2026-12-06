@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Applied, Publisher } from '../app/ports.js';
 import { TableService } from '../app/tableService.js';
 import type { Entry } from '../domain/ledger.js';
-import { parseTableCode } from '../domain/values.js';
+import { type SeatId, parseTableCode } from '../domain/values.js';
 import { PING, PONG, type ServerFrame, opOf, parseClientFrame, parseJoinRequest, parseOpenRequest } from '../protocol/frames.js';
 import { actionsOf, actorOf, record, skipped } from './activity.js';
 import type { Env } from './env.js';
@@ -13,7 +13,7 @@ import { secrets } from './secrets.js';
 import { SqlTableStore } from './sqlStore.js';
 
 interface Attachment {
-  seat: string | null;
+  seat: SeatId | null;
   /** The hashed actor activity events are written under; never the device id. */
   actor?: string | null;
   /** The upgrade request was marked as test traffic. */
@@ -177,8 +177,8 @@ export class TableCell extends DurableObject<Env> {
   }
 
   /** The seats held by an open socket other than `gone`. */
-  private connected(gone?: WebSocket): Set<string> {
-    const seats = new Set<string>();
+  private connected(gone?: WebSocket): Set<SeatId> {
+    const seats = new Set<SeatId>();
     for (const s of this.ctx.getWebSockets()) {
       const seat = s !== gone && s.readyState === WebSocket.OPEN ? (s.deserializeAttachment() as Attachment | null)?.seat : null;
       if (seat) seats.add(seat);
