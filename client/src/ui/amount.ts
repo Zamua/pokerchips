@@ -7,6 +7,7 @@ export type Key =
   | { t: 'back' }
   | { t: 'clear' }
   | { t: 'add'; n: number }
+  /** An exact amount the screen knows (a whole stack, the buy-in); only typing is held to the readout. */
   | { t: 'set'; n: number };
 
 export function press(amount: number, key: Key): number {
@@ -22,7 +23,7 @@ export function press(amount: number, key: Key): number {
     case 'add':
       return Math.min(MAX_ENTRY, amount + key.n);
     case 'set':
-      return Math.max(0, Math.min(MAX_ENTRY, key.n));
+      return Math.max(0, key.n);
   }
 }
 

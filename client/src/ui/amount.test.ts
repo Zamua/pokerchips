@@ -11,10 +11,14 @@ describe('keypad entry', () => {
     expect(press(a, { t: 'clear' })).toBe(0);
   });
 
-  it('adds quick chips and sets an exact amount, never past the readout', () => {
+  it('adds quick chips, never past the readout', () => {
     expect(press(125, { t: 'add', n: 25 })).toBe(150);
     expect(press(MAX_ENTRY - 1, { t: 'add', n: 500 })).toBe(MAX_ENTRY);
+  });
+
+  it('sets an exact amount, even a stack larger than the readout can be typed to', () => {
     expect(press(10, { t: 'set', n: 1240 })).toBe(1240);
+    expect(press(10, { t: 'set', n: MAX_ENTRY + 2 })).toBe(MAX_ENTRY + 2);
     expect(press(10, { t: 'set', n: -5 })).toBe(0);
   });
 
