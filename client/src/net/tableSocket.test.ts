@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MAIN_POT } from '../../../domain/values.js';
 import type { TableView } from '../../../protocol/frames.js';
 import { BACKOFF_CAP_MS, HEARTBEAT_MS, MAX_ATTEMPTS, SILENCE_MS, type Status, WELCOME_MS } from './link.js';
 import { type SocketLike, TableSocket } from './tableSocket.js';
@@ -98,9 +99,9 @@ describe('TableSocket', () => {
   it('holds commands until welcome, then resolves each by its op', async () => {
     const h = harness();
     h.ts.start();
-    const answer = h.ts.command({ type: 'bet', pot: 'main', amount: 5 });
+    const answer = h.ts.command({ type: 'bet', pot: MAIN_POT, amount: 5 });
     h.welcome();
-    expect(h.last().sent).toContainEqual({ t: 'cmd', op: 'op1', cmd: { type: 'bet', pot: 'main', amount: 5 } });
+    expect(h.last().sent).toContainEqual({ t: 'cmd', op: 'op1', cmd: { type: 'bet', pot: MAIN_POT, amount: 5 } });
     h.last().receive({ t: 'nack', op: 'op1', code: 'short-stack' });
     await expect(answer).resolves.toEqual({ ok: false, code: 'short-stack' });
   });
@@ -109,11 +110,11 @@ describe('TableSocket', () => {
     const h = harness();
     h.ts.start();
     h.welcome();
-    const answer = h.ts.command({ type: 'collect', pot: 'main' });
+    const answer = h.ts.command({ type: 'collect', pot: MAIN_POT });
     h.last().drop();
     vi.advanceTimersByTime(500);
     h.welcome();
-    expect(h.last().sent).toContainEqual({ t: 'cmd', op: 'op1', cmd: { type: 'collect', pot: 'main' } });
+    expect(h.last().sent).toContainEqual({ t: 'cmd', op: 'op1', cmd: { type: 'collect', pot: MAIN_POT } });
     h.last().receive({ t: 'ack', op: 'op1', seq: 9 });
     await expect(answer).resolves.toEqual({ ok: true, seq: 9 });
   });

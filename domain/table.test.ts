@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Command, type Outcome, type SeatOutcome, type Table, arrive, depart, execute, hostClaimable, join, openTable, settle } from './table.js';
-import { BUY_IN_DEFAULT, HOST_CLAIM_AFTER_MS, MAX_SEATS, MAX_SIDE_POTS, type Parsed, parseSeatName, parseTableCode } from './values.js';
+import { BUY_IN_DEFAULT, HOST_CLAIM_AFTER_MS, MAX_SEATS, MAX_SIDE_POTS, type Parsed, type PotId, type SeatId, parseSeatName, parseTableCode } from './values.js';
 
 const T0 = 1_000_000;
 
@@ -18,14 +18,17 @@ function ok<O extends Outcome | SeatOutcome>(outcome: O): Extract<O, { ok: true 
 
 /** Ana hosts with a 1,000 buy-in; Ben and Cara joined; all three are here. */
 function table(): Table {
-  let t = ok(openTable({ code: CODE, name: name('Ana'), seatId: 'ana', keyHash: 'ka', now: T0, buyIn: BUY_IN_DEFAULT })).table;
-  t = ok(join(t, { name: name('Ben'), seatId: 'ben', keyHash: 'kb', now: T0 })).table;
-  t = ok(join(t, { name: name('Cara'), seatId: 'cara', keyHash: 'kc', now: T0 })).table;
-  for (const id of ['ana', 'ben', 'cara']) t = arrive(t, id, T0);
+  let t = ok(openTable({ code: CODE, name: name('Ana'), seatId: id('ana'), keyHash: 'ka', now: T0, buyIn: BUY_IN_DEFAULT })).table;
+  t = ok(join(t, { name: name('Ben'), seatId: id('ben'), keyHash: 'kb', now: T0 })).table;
+  t = ok(join(t, { name: name('Cara'), seatId: id('cara'), keyHash: 'kc', now: T0 })).table;
+  for (const s of ['ana', 'ben', 'cara']) t = arrive(t, id(s), T0);
   return t;
 }
 
-const run = (t: Table, actor: string, cmd: Command, now = T0 + 1) => execute(t, actor, cmd, now);
+/** A command written with plain strings for its seat and pot ids. */
+type Plain<C> = C extends unknown ? { [K in keyof C]: C[K] extends SeatId | PotId | undefined ? string : C[K] extends SeatId[] ? string[] : C[K] } : never;
+const id = (s: string) => s as SeatId;
+const run = (t: Table, actor: string, cmd: Plain<Command>, now = T0 + 1) => execute(t, id(actor), cmd as Command, now);
 const stack = (t: Table, id: string) => t.seats.find((s) => s.id === id)!.stack;
 const pot = (t: Table, id = 'main') => t.pots.find((p) => p.id === id)?.amount;
 /** Chips in play: every stack and pot. */
@@ -33,7 +36,7 @@ const inPlay = (t: Table) => t.seats.reduce((n, s) => n + s.stack, 0) + t.pots.r
 
 describe('opening and joining', () => {
   it('seats the host with the buy-in, recorded as an adjust', () => {
-    const o = ok(openTable({ code: CODE, name: name(' Ana '), seatId: 'ana', keyHash: 'ka', now: T0, buyIn: 500 }));
+    const o = ok(openTable({ code: CODE, name: name(' Ana '), seatId: id('ana'), keyHash: 'ka', now: T0, buyIn: 500 }));
     expect(o.table.seats).toEqual([{ id: 'ana', name: 'Ana', stack: 500, keyHash: 'ka', awaySince: T0 }]);
     expect(o.table.host).toBe('ana');
     expect(o.table.pots).toEqual([{ id: 'main', amount: 0 }]);
@@ -42,13 +45,13 @@ describe('opening and joining', () => {
   });
 
   it('refuses a name that is here, ignoring case', () => {
-    expect(join(table(), { name: name('BEN'), seatId: 'x', keyHash: 'kx', now: T0 })).toEqual({ ok: false, code: 'name-taken' });
+    expect(join(table(), { name: name('BEN'), seatId: id('x'), keyHash: 'kx', now: T0 })).toEqual({ ok: false, code: 'name-taken' });
   });
 
   it('hands an away seat to whoever joins with its name, with a new key and its stack', () => {
     let t = ok(run(table(), 'ben', { type: 'bet', pot: 'main', amount: 100 })).table;
-    t = depart(t, 'ben', T0 + 2);
-    const o = ok(join(t, { name: name('ben'), seatId: 'unused', keyHash: 'kb2', now: T0 + 3 }));
+    t = depart(t, id('ben'), T0 + 2);
+    const o = ok(join(t, { name: name('ben'), seatId: id('unused'), keyHash: 'kb2', now: T0 + 3 }));
     expect(o.seat).toBe('ben');
     const ben = o.table.seats.find((s) => s.id === 'ben')!;
     expect(ben).toMatchObject({ keyHash: 'kb2', stack: 900 });
@@ -58,8 +61,8 @@ describe('opening and joining', () => {
 
   it(`holds at most ${MAX_SEATS} seats`, () => {
     let t = table();
-    for (let i = 3; i < MAX_SEATS; i++) t = ok(join(t, { name: name(`p${i}`), seatId: `s${i}`, keyHash: `k${i}`, now: T0 })).table;
-    expect(join(t, { name: name('late'), seatId: 'z', keyHash: 'kz', now: T0 })).toEqual({ ok: false, code: 'table-full' });
+    for (let i = 3; i < MAX_SEATS; i++) t = ok(join(t, { name: name(`p${i}`), seatId: id(`s${i}`), keyHash: `k${i}`, now: T0 })).table;
+    expect(join(t, { name: name('late'), seatId: id('z'), keyHash: 'kz', now: T0 })).toEqual({ ok: false, code: 'table-full' });
   });
 });
 
@@ -184,22 +187,22 @@ describe('host', () => {
   });
 
   it('can be claimed only after the host has been away long enough', () => {
-    const t = depart(table(), 'ana', T0);
+    const t = depart(table(), id('ana'), T0);
     expect(run(t, 'ben', { type: 'claimHost' }, T0 + HOST_CLAIM_AFTER_MS - 1)).toEqual({ ok: false, code: 'host-here' });
     expect(ok(run(t, 'ben', { type: 'claimHost' }, T0 + HOST_CLAIM_AFTER_MS)).table.host).toBe('ben');
     expect(run(table(), 'ben', { type: 'claimHost' })).toEqual({ ok: false, code: 'host-here' });
   });
 
   it('is claimable from a view of the table by the same rule', () => {
-    const view = { host: 'ana', seats: [{ id: 'ana', awaySince: T0 }] };
+    const view = { host: id('ana'), seats: [{ id: id('ana'), awaySince: T0 }] };
     expect(hostClaimable(view, T0 + HOST_CLAIM_AFTER_MS - 1)).toBe(false);
     expect(hostClaimable(view, T0 + HOST_CLAIM_AFTER_MS)).toBe(true);
-    expect(hostClaimable({ host: 'gone', seats: [] }, T0)).toBe(true);
+    expect(hostClaimable({ host: id('gone'), seats: [] }, T0)).toBe(true);
   });
 
   it('removes an away seat, cashing out its stack first', () => {
     expect(run(table(), 'ana', { type: 'remove', seat: 'ben' })).toEqual({ ok: false, code: 'not-away' });
-    const o = ok(run(depart(table(), 'ben', T0), 'ana', { type: 'remove', seat: 'ben' }));
+    const o = ok(run(depart(table(), id('ben'), T0), 'ana', { type: 'remove', seat: 'ben' }));
     expect(o.table.seats.map((s) => s.id)).toEqual(['ana', 'cara']);
     expect(o.entries).toMatchObject([
       { kind: 'adjust', seat: 'ben', delta: -1000, reason: 'cashout' },
@@ -210,28 +213,28 @@ describe('host', () => {
 });
 
 it('records presence without a ledger entry', () => {
-  const t = depart(table(), 'cara', T0 + 5);
+  const t = depart(table(), id('cara'), T0 + 5);
   expect(t.seats.find((s) => s.id === 'cara')!.awaySince).toBe(T0 + 5);
   expect(t.seq).toBe(table().seq);
-  expect(arrive(t, 'cara', T0 + 6).seats.find((s) => s.id === 'cara')!.awaySince).toBeNull();
+  expect(arrive(t, id('cara'), T0 + 6).seats.find((s) => s.id === 'cara')!.awaySince).toBeNull();
 });
 
 it('settles presence on the open connections: a seat without one goes away once, the rest stay', () => {
-  const t = settle(table(), new Set(['ana']), T0 + 5);
+  const t = settle(table(), new Set(['ana'].map(id)), T0 + 5);
   expect(t.seats.map((s) => [s.id, s.awaySince])).toEqual([
     ['ana', null],
     ['ben', T0 + 5],
     ['cara', T0 + 5],
   ]);
   expect(t.lastActivity).toBe(T0 + 5);
-  expect(settle(t, new Set(['ana']), T0 + 9)).toBe(t);
-  expect(settle(table(), new Set(['ana', 'ben', 'cara']), T0 + 5)).toEqual(table());
+  expect(settle(t, new Set(['ana'].map(id)), T0 + 9)).toBe(t);
+  expect(settle(table(), new Set(['ana', 'ben', 'cara'].map(id)), T0 + 5)).toEqual(table());
 });
 
 it('numbers entries in order and never lets a stack or pot go negative', () => {
   let t = table();
   const before = t.seq;
-  const cmds: [string, Command][] = [
+  const cmds: [string, Plain<Command>][] = [
     ['ben', { type: 'bet', pot: 'main', amount: 400 }],
     ['cara', { type: 'bet', pot: 'main', amount: 400 }],
     ['ana', { type: 'split', pot: 'main', seats: ['ana', 'ben', 'cara'] }],

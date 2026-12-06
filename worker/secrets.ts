@@ -1,4 +1,5 @@
 import type { Secrets } from '../app/ports.js';
+import type { SeatId } from '../domain/values.js';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -18,7 +19,7 @@ export function tableCode(): string {
 }
 
 export const secrets: Secrets = {
-  seatId: () => random(8),
+  seatId: () => random(8) as SeatId,
   seatKey: () => random(16),
   async hash(seatKey) {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seatKey));

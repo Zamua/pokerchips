@@ -33,7 +33,7 @@ export interface Clock {
 
 export interface Secrets {
   /** 16 hex characters. */
-  seatId(): string;
+  seatId(): SeatId;
   /** 32 hex characters. */
   seatKey(): string;
   hash(seatKey: string): Promise<string>;

@@ -1,3 +1,4 @@
+import type { PotId } from '../../../domain/values.js';
 import { BackspaceIcon, CheckCircleIcon, XIcon } from '@phosphor-icons/react';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { ChipTop } from './Chip.js';
@@ -138,9 +139,9 @@ export function PotPicker({
   onChange,
   disableEmpty = false,
 }: {
-  pots: { id: string; amount: number }[];
-  value: string;
-  onChange(id: string): void;
+  pots: { id: PotId; amount: number }[];
+  value: PotId;
+  onChange(id: PotId): void;
   disableEmpty?: boolean;
 }) {
   return (

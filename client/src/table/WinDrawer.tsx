@@ -1,3 +1,4 @@
+import type { PotId, SeatId } from '../../../domain/values.js';
 import { CheckIcon, HandCoinsIcon, ScalesIcon } from '@phosphor-icons/react';
 import { useCallback, useState } from 'react';
 import { type SeatView, type TableView, isHere } from '../../../protocol/frames.js';
@@ -19,10 +20,10 @@ export function WinDrawer({
 }: {
   state: TableView;
   me: SeatView;
-  pot: string;
+  pot: PotId;
   onClose(): void;
-  onCollect(pot: string, amount?: number): void;
-  onSplit(pot: string, seats: string[]): void;
+  onCollect(pot: PotId, amount?: number): void;
+  onSplit(pot: PotId, seats: SeatId[]): void;
 }) {
   const [chosen, setPot] = useState(() => {
     const preferred = state.pots.find((p) => p.id === initialPot && p.amount > 0);

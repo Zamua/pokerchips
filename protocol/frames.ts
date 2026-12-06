@@ -1,7 +1,7 @@
 import type { ErrorCode } from '../domain/errors.js';
 import type { Entry } from '../domain/ledger.js';
 import type { Command, Table } from '../domain/table.js';
-import { type Chips, LEDGER_TAIL, type Parsed, type SeatId, type SeatName, isPotId, parseBuyIn, parseSeatName } from '../domain/values.js';
+import { type Chips, LEDGER_TAIL, type Parsed, type PotId, type SeatId, type SeatName, isPotId, parseBuyIn, parseSeatName } from '../domain/values.js';
 
 export interface SeatView {
   id: SeatId;
@@ -21,7 +21,7 @@ export interface TableView {
   seq: number;
   host: SeatId;
   seats: SeatView[];
-  pots: { id: string; amount: number }[];
+  pots: { id: PotId; amount: number }[];
   ledger: Entry[];
   undoable: number | null;
 }
@@ -117,6 +117,8 @@ export function parseClientFrame(text: string): ClientFrame | null {
 function parseCommand(c: unknown): Command | null {
   if (!isObject(c)) return null;
   const str = (k: string) => (typeof c[k] === 'string' ? (c[k] as string) : undefined);
+  // A seat id is whatever the table issued; one it never issued is refused there as no-such-seat.
+  const seat = (k: string) => str(k) as SeatId | undefined;
   const num = (k: string) => (typeof c[k] === 'number' ? (c[k] as number) : undefined);
   const pot = str('pot');
   switch (c.type) {
@@ -127,14 +129,14 @@ function parseCommand(c: unknown): Command | null {
       return num('amount') === undefined ? { type: 'collect', pot } : { type: 'collect', pot, amount: num('amount')! };
     case 'split':
       return isPotId(pot) && Array.isArray(c.seats) && c.seats.every((s) => typeof s === 'string')
-        ? { type: 'split', pot, seats: c.seats as string[] }
+        ? { type: 'split', pot, seats: c.seats as SeatId[] }
         : null;
     case 'adjust': {
       const reason = str('reason');
       if (num('delta') === undefined || (reason !== 'rebuy' && reason !== 'cashout' && reason !== 'correction')) return null;
-      if (c.seat !== undefined && str('seat') === undefined) return null;
+      if (c.seat !== undefined && seat('seat') === undefined) return null;
       const adjust: Command = { type: 'adjust', delta: num('delta')!, reason };
-      return str('seat') === undefined ? adjust : { ...adjust, seat: str('seat')! };
+      return seat('seat') === undefined ? adjust : { ...adjust, seat: seat('seat')! };
     }
     case 'undo':
       return Number.isSafeInteger(c.seq) ? { type: 'undo', seq: c.seq as number } : null;
@@ -146,7 +148,7 @@ function parseCommand(c: unknown): Command | null {
       return isPotId(pot) ? { type: 'closePot', pot } : null;
     case 'handOver':
     case 'remove':
-      return str('seat') !== undefined ? { type: c.type, seat: str('seat')! } : null;
+      return seat('seat') !== undefined ? { type: c.type, seat: seat('seat')! } : null;
     default:
       return null;
   }

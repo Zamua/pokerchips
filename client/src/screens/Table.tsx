@@ -2,7 +2,7 @@ import { ArrowsClockwiseIcon, DotsThreeOutlineIcon, ExportIcon, HandCoinsIcon, P
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Entry } from '../../../domain/ledger.js';
 import type { Command } from '../../../domain/table.js';
-import { MAIN_POT, MAX_SEATS } from '../../../domain/values.js';
+import { MAIN_POT, MAX_SEATS, type PotId, type SeatId } from '../../../domain/values.js';
 import { type SeatView, type TableView, isHere } from '../../../protocol/frames.js';
 import { api } from '../net/api.js';
 import type { Status } from '../net/link.js';
@@ -41,7 +41,7 @@ export function Table({ code, seatKey, onLost }: { code: string; seatKey: string
   const toast = useToast();
   const now = useNow(30_000);
   const [panel, setPanel] = useState<Panel | null>(null);
-  const lastPot = useRef<string>(MAIN_POT);
+  const lastPot = useRef<PotId>(MAIN_POT);
   const close = useCallback(() => setPanel(null), []);
 
   useEffect(() => {
@@ -119,7 +119,7 @@ export function Table({ code, seatKey, onLost }: { code: string; seatKey: string
     [run],
   );
 
-  const bet = (pot: string, amount: number) => {
+  const bet = (pot: PotId, amount: number) => {
     lastPot.current = pot;
     setPanel(null);
     void run({ type: 'bet', pot, amount }).then((ok) => {
@@ -129,7 +129,7 @@ export function Table({ code, seatKey, onLost }: { code: string; seatKey: string
     });
   };
 
-  const collect = (pot: string, amount?: number) => {
+  const collect = (pot: PotId, amount?: number) => {
     lastPot.current = pot;
     setPanel(null);
     void run(amount === undefined ? { type: 'collect', pot } : { type: 'collect', pot, amount }).then((ok) => {
@@ -139,7 +139,7 @@ export function Table({ code, seatKey, onLost }: { code: string; seatKey: string
     });
   };
 
-  const split = (pot: string, seats: string[]) => {
+  const split = (pot: PotId, seats: SeatId[]) => {
     setPanel(null);
     void run({ type: 'split', pot, seats }).then((ok) => {
       if (!ok) return;
