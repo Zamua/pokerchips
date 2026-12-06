@@ -1158,6 +1158,11 @@ input {
   animation: fade-in 160ms ease-out;
 }
 
+/* The sheet takes focus only to hold it for its controls; it draws no ring of its own. */
+.drawer:focus {
+  outline: 0;
+}
+
 .drawer {
   position: fixed;
   left: 0;
