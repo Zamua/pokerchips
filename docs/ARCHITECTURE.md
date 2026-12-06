@@ -75,13 +75,6 @@ and the chips flying between them).
   `TableSocket` is the shell: it feeds socket, timer and page events in,
   performs the effects, and holds the commands waiting for an answer.
 
-## Moving from version 2
-
-`TableCell` also answers `POST /import` with one version 2 room. The Worker
-never forwards that path, so only code holding the `TABLES` binding reaches
-it: the operator's migration Worker, which has no route. An import lands only
-in a table that does not exist yet.
-
 ## Tests
 
 - `domain/`: unit tests of every rule, invariant and error code (Vitest).

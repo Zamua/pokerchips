@@ -64,7 +64,7 @@ docs(spec): clarify who may undo an entry
 ## Repo layout
 
 ```
-domain/       the Table aggregate, ledger entries, values, version 2 import; pure
+domain/       the Table aggregate, ledger entries, values; pure
 protocol/     frames and the table view shared by the Worker and the client
 app/          TableService and its ports (store, publisher, clock, secrets)
 worker/       Worker entry, TableCell (the Durable Object), SQLite store, activity events
