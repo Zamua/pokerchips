@@ -30,7 +30,6 @@ test('a landing chip dropped over a stack settles on top of it', async ({ page }
   await expect(page.getByTestId('toy')).toHaveAttribute('data-toy', 'ready');
   const from = (await chip(page, '4.2').boundingBox())!;
   const onto = (await chip(page, '0.3').boundingBox())!;
-  const target = await spot(page, '0.3');
 
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
@@ -53,13 +52,16 @@ test('a landing chip dropped over a stack settles on top of it', async ({ page }
   await page.mouse.up();
 
   await expect(page.getByRole('button', { name: 'Restack the chips' })).toBeVisible();
-  // Stacks drift a few pixels as they settle once woken, so over the top chip means within a quarter chip.
+  // Stacks drift as they settle once woken, so the chip is measured against where the top chip is now:
+  // within a quarter chip across, one chip's height above. The poll reports the offset if it never gets there.
   await expect
     .poll(async () => {
-      const p = await spot(page, '4.2');
-      return Math.abs(p.x - target.x) < 54 / 4 && Math.abs(p.y - (target.y - 10.8)) < 3;
+      const [p, top] = [await spot(page, '4.2'), await spot(page, '0.3')];
+      const dx = Math.round(p.x - top.x);
+      const dy = Math.round((p.y - top.y) * 10) / 10;
+      return { on: Math.abs(dx) < 54 / 4 && Math.abs(dy + 10.8) < 3, dx, dy };
     })
-    .toBe(true);
+    .toMatchObject({ on: true });
 });
 
 test('the landing chips stay still under reduced motion', async ({ page }) => {
