@@ -21,7 +21,7 @@ import { navigate } from '../ui/route.js';
 import { othersAround } from '../ui/seats.js';
 import { shareTable } from '../ui/share.js';
 import { playChips } from '../ui/sound.js';
-import { chips, initial, potName, sentence, showCode } from '../ui/text.js';
+import { chips, initial, lostSeat, potName, sentence, showCode } from '../ui/text.js';
 import { useToast } from '../ui/Toast.js';
 import { seatColor } from '../ui/towers.js';
 
@@ -64,15 +64,8 @@ export function Table({ code, seatKey, onLost }: { code: string; seatKey: string
 
   useEffect(() => {
     if (t.status !== 'denied') return;
-    void api.info(code).then((r) =>
-      loseSeat(
-        r.ok
-          ? 'This seat is now held on another device. Join again to take it back.'
-          : r.code === 'not-found'
-            ? sentence('not-found')
-            : 'This phone no longer holds a seat at this table.',
-      ),
-    );
+    const name = recent.get(code)?.name ?? '';
+    void api.info(code).then((r) => loseSeat(lostSeat(r.ok ? r.value.seats : r.code, name)));
   }, [t.status, code, loseSeat]);
 
   // A deleted table refuses the socket outright, which looks like a network failure; ask once.
@@ -92,7 +85,7 @@ export function Table({ code, seatKey, onLost }: { code: string; seatKey: string
     async (cmd: Command): Promise<boolean> => {
       if (t.status !== 'online') toast('Not connected right now. This goes through when you are back.', 'info');
       const a = await t.send(cmd);
-      if (!a.ok) toast(sentence(a.code), 'error');
+      if (!a.ok && a.code !== 'ended') toast(sentence(a.code), 'error');
       return a.ok;
     },
     [t.status, t.send, toast],

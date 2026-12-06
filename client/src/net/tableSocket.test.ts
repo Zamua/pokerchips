@@ -186,7 +186,7 @@ describe('TableSocket', () => {
     h.last().open();
     h.last().receive({ t: 'denied', code: 'not-found' });
     expect(h.statuses).toEqual(['denied']);
-    await expect(answer).resolves.toEqual({ ok: false, code: 'not-found' });
+    await expect(answer).resolves.toEqual({ ok: false, code: 'ended' });
     vi.advanceTimersByTime(60_000);
     expect(h.sockets).toHaveLength(1);
   });
@@ -195,12 +195,12 @@ describe('TableSocket', () => {
     const stopped = harness();
     stopped.ts.start();
     stopped.ts.stop();
-    await expect(stopped.ts.command({ type: 'openPot' })).resolves.toEqual({ ok: false, code: 'not-found' });
+    await expect(stopped.ts.command({ type: 'openPot' })).resolves.toEqual({ ok: false, code: 'ended' });
     const denied = harness();
     denied.ts.start();
     denied.last().open();
     denied.last().receive({ t: 'denied', code: 'not-found' });
-    await expect(denied.ts.command({ type: 'openPot' })).resolves.toEqual({ ok: false, code: 'not-found' });
+    await expect(denied.ts.command({ type: 'openPot' })).resolves.toEqual({ ok: false, code: 'ended' });
   });
 
   it('asks for older ledger entries and hands back the answer', async () => {

@@ -4,7 +4,11 @@ import type { Command } from '../../../domain/table.js';
 import { PING, type ServerFrame, type TableView } from '../../../protocol/frames.js';
 import { type Effect, type Link, type LinkEvent, type Status, next, statusOf } from './link.js';
 
-export type Answer = { ok: true; seq: number } | { ok: false; code: ErrorCode };
+/**
+ * How the table answered a command. `ended`: the link stopped or the seat was
+ * denied before an answer came, so the screen is already going away.
+ */
+export type Answer = { ok: true; seq: number } | { ok: false; code: ErrorCode | 'ended' };
 
 export const BUFFER_LIMIT = 100;
 
@@ -77,7 +81,7 @@ export class TableSocket {
   command(cmd: Command): Promise<Answer> {
     return new Promise((resolve) => {
       if (this.link.k === 'stopped' || this.link.k === 'denied') {
-        resolve({ ok: false, code: 'not-found' });
+        resolve({ ok: false, code: 'ended' });
         return;
       }
       if (this.held.length >= BUFFER_LIMIT) {
@@ -138,7 +142,7 @@ export class TableSocket {
         for (const h of this.held) this.transmit(h);
         return;
       case 'refuse-held':
-        for (const h of this.held.splice(0)) h.resolve({ ok: false, code: 'not-found' });
+        for (const h of this.held.splice(0)) h.resolve({ ok: false, code: 'ended' });
         return;
       case 'end-history':
         this.endHistory(null);
