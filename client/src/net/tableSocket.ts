@@ -1,7 +1,7 @@
 import type { ErrorCode } from '../../../domain/errors.js';
 import type { Entry } from '../../../domain/ledger.js';
 import type { Command } from '../../../domain/table.js';
-import { PING, type ServerFrame, type TableView } from '../../../protocol/frames.js';
+import { FRAMES_PER_SECOND, PING, type ServerFrame, type TableView } from '../../../protocol/frames.js';
 import { type Effect, type Link, type LinkEvent, type Status, next, statusOf } from './link.js';
 
 /**
@@ -11,6 +11,9 @@ import { type Effect, type Link, type LinkEvent, type Status, next, statusOf } f
 export type Answer = { ok: true; seq: number } | { ok: false; code: ErrorCode | 'ended' };
 
 export const BUFFER_LIMIT = 100;
+/** Commands sent in any second, under the table's frame limit with room for a hello and a history request. */
+export const SEND_LIMIT = FRAMES_PER_SECOND - 2;
+const SEND_WINDOW_MS = 1_000;
 
 export interface SocketLike {
   readyState: number;
@@ -38,6 +41,8 @@ interface Held {
   op: string;
   cmd: Command;
   resolve(answer: Answer): void;
+  /** Sent on the current socket and not yet answered. */
+  sent: boolean;
 }
 
 const OPEN = 1;
@@ -57,6 +62,11 @@ export class TableSocket {
   private held: Held[] = [];
   private seatId = '';
   private historyWait: { promise: Promise<Entry[] | null>; resolve(entries: Entry[] | null): void } | null = null;
+  /** When each of the last commands was sent, to keep under SEND_LIMIT. */
+  private sends: number[] = [];
+  private pumpTimer: ReturnType<typeof setTimeout> | undefined;
+  /** No command is sent before this time: the table just refused one as too fast. */
+  private pausedUntil = 0;
 
   constructor(private readonly o: TableSocketOptions) {}
 
@@ -88,9 +98,8 @@ export class TableSocket {
         resolve({ ok: false, code: 'rate-limited' });
         return;
       }
-      const h: Held = { op: (this.o.newOp ?? newOp)(), cmd, resolve };
-      this.held.push(h);
-      if (this.link.k === 'online') this.transmit(h);
+      this.held.push({ op: (this.o.newOp ?? newOp)(), cmd, resolve, sent: false });
+      this.pump();
     });
   }
 
@@ -139,7 +148,8 @@ export class TableSocket {
         this.timer = effect.ms === null ? undefined : setTimeout(() => this.dispatch({ e: 'timer' }), effect.ms);
         return;
       case 'flush':
-        for (const h of this.held) this.transmit(h);
+        for (const h of this.held) h.sent = false;
+        this.pump();
         return;
       case 'refuse-held':
         for (const h of this.held.splice(0)) h.resolve({ ok: false, code: 'ended' });
@@ -191,6 +201,13 @@ export class TableSocket {
         // A nack without an op is a dropped frame (a flood); it may have been the history request.
         if (i < 0 && frame.t === 'nack' && frame.op === '') this.endHistory(null);
         if (i < 0) return;
+        if (frame.t === 'nack' && frame.code === 'rate-limited') {
+          // Dropped unread: send it again once the table's window has passed.
+          this.held[i].sent = false;
+          this.pausedUntil = Date.now() + SEND_WINDOW_MS;
+          this.pump();
+          return;
+        }
         const [h] = this.held.splice(i, 1);
         h.resolve(frame.t === 'ack' ? { ok: true, seq: frame.seq } : { ok: false, code: frame.code });
         return;
@@ -200,9 +217,24 @@ export class TableSocket {
     }
   }
 
-  private transmit(h: Held): void {
-    if (this.sock?.ws.readyState !== OPEN) return;
-    this.sock.ws.send(JSON.stringify({ t: 'cmd', op: h.op, cmd: h.cmd }));
+  /** Sends held commands not yet on this socket, in order, as fast as SEND_LIMIT allows. */
+  private pump(): void {
+    clearTimeout(this.pumpTimer);
+    this.pumpTimer = undefined;
+    if (this.link.k !== 'online' || this.sock?.ws.readyState !== OPEN) return;
+    for (const h of this.held) {
+      if (h.sent) continue;
+      const now = Date.now();
+      this.sends = this.sends.filter((t) => now - t < SEND_WINDOW_MS);
+      const at = Math.max(this.pausedUntil, this.sends.length >= SEND_LIMIT ? this.sends[0] + SEND_WINDOW_MS : 0);
+      if (at > now) {
+        this.pumpTimer = setTimeout(() => this.pump(), at - now);
+        return;
+      }
+      this.sends.push(now);
+      h.sent = true;
+      this.sock.ws.send(JSON.stringify({ t: 'cmd', op: h.op, cmd: h.cmd }));
+    }
   }
 
   private endHistory(entries: Entry[] | null): void {

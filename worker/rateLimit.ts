@@ -1,9 +1,11 @@
+import { FRAMES_PER_SECOND } from '../protocol/frames.js';
+
 /** At most `limit` frames in any `windowMs`, per socket. */
 export class RateLimit {
   private readonly times = new WeakMap<WebSocket, number[]>();
 
   constructor(
-    private readonly limit = 10,
+    private readonly limit = FRAMES_PER_SECOND,
     private readonly windowMs = 1_000,
   ) {}
 

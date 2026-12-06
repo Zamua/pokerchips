@@ -69,6 +69,9 @@ const KEY = /^[0-9a-f]{32}$/;
 const DEVICE = /^[0-9a-f]{32}$/;
 
 /** The request header a client names its device in. */
+/** The most frames a socket may send in any second; the table refuses the rest as rate-limited. */
+export const FRAMES_PER_SECOND = 10;
+
 export const DEVICE_HEADER = 'X-Device';
 
 /** A device id as a client sends it, or null; a bad one is dropped, never refused. */

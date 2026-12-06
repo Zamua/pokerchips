@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAIN_POT } from '../../../domain/values.js';
 import type { TableView } from '../../../protocol/frames.js';
 import { BACKOFF_CAP_MS, HEARTBEAT_MS, MAX_ATTEMPTS, SILENCE_MS, type Status, WELCOME_MS } from './link.js';
-import { type SocketLike, TableSocket } from './tableSocket.js';
+import { SEND_LIMIT, type SocketLike, TableSocket } from './tableSocket.js';
 
 class FakeSocket implements SocketLike {
   readyState = 0;
@@ -117,6 +117,38 @@ describe('TableSocket', () => {
     expect(h.last().sent).toContainEqual({ t: 'cmd', op: 'op1', cmd: { type: 'collect', pot: MAIN_POT } });
     h.last().receive({ t: 'ack', op: 'op1', seq: 9 });
     await expect(answer).resolves.toEqual({ ok: true, seq: 9 });
+  });
+
+  it('sends commands held while offline in order, no faster than the table takes them', () => {
+    const h = harness();
+    h.ts.start();
+    for (let i = 0; i < 20; i++) void h.ts.command({ type: 'openPot' });
+    h.welcome();
+    const ops = () => h.last().sent.flatMap((f) => ((f as { t: string }).t === 'cmd' ? [(f as { op: string }).op] : []));
+    expect(ops()).toHaveLength(SEND_LIMIT);
+    vi.advanceTimersByTime(1_000);
+    expect(ops()).toHaveLength(2 * SEND_LIMIT);
+    vi.advanceTimersByTime(1_000);
+    expect(ops()).toEqual(Array.from({ length: 20 }, (_, i) => `op${i + 1}`));
+  });
+
+  it('sends a command again when the table drops it as rate-limited, and answers it only once applied', async () => {
+    const h = harness();
+    h.ts.start();
+    h.welcome();
+    let answer: unknown;
+    void h.ts.command({ type: 'openPot' }).then((a) => (answer = a));
+    h.last().receive({ t: 'nack', op: 'op1', code: 'rate-limited' });
+    await Promise.resolve();
+    expect(answer).toBeUndefined();
+    const sends = () => h.last().sent.filter((f) => (f as { op?: string }).op === 'op1').length;
+    vi.advanceTimersByTime(999);
+    expect(sends()).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(sends()).toBe(2);
+    h.last().receive({ t: 'ack', op: 'op1', seq: 2 });
+    await Promise.resolve();
+    expect(answer).toEqual({ ok: true, seq: 2 });
   });
 
   it('backs off exponentially to a cap, then gives up as offline', () => {
