@@ -2,6 +2,7 @@ import { parseTableCode } from '../domain/values.js';
 import { DEVICE_HEADER, parseDevice, parseJoinRequest, parseOpenRequest } from '../protocol/frames.js';
 import { actorOf, record, skipped } from './activity.js';
 import type { Env } from './env.js';
+import { secured } from './headers.js';
 import { MISSING, STATUS, cellUrl, json } from './http.js';
 import { MAX_BODY } from './limits.js';
 import { tableCode } from './secrets.js';
@@ -14,13 +15,17 @@ const OPEN_ATTEMPTS = 5;
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
-    const url = new URL(request.url);
-    if (url.pathname === '/healthz') return new Response('ok\n');
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
-    if (!originAllowed(request, url, env)) return json({ error: 'bad-frame' }, 403);
-    return api(request, url, env, ctx);
+    return secured(await route(request, env, ctx));
   },
 } satisfies ExportedHandler<Env>;
+
+async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const url = new URL(request.url);
+  if (url.pathname === '/healthz') return new Response('ok\n');
+  if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+  if (!originAllowed(request, url, env)) return json({ error: 'bad-frame' }, 403);
+  return api(request, url, env, ctx);
+}
 
 async function api(request: Request, url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
   const parts = url.pathname.split('/').filter(Boolean); // api, tables, <code>, <rest>
