@@ -35,6 +35,9 @@ append or an error code, so every rule is a plain unit test.
 
 Cross-cutting concerns stay out of the domain and the service: origin
 checks, rate limits and logging wrap them at the Worker and the cell.
+Security headers are one list in `worker/headers.ts`: the Worker adds them to
+its own responses, and `client/public/_headers` applies the same list to the
+static client, which a test keeps line for line in step.
 
 The landing's chip toy follows the same split inside the client: `ui/toy.ts`
 holds its rules (where chips rest, what a tap does, where a dropped chip

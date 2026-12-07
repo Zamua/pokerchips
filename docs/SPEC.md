@@ -121,6 +121,12 @@ A request whose `Origin` is not on the allowed list is refused with 403.
 Everything else is the client app; any other path serves it, so
 `pokerchips.app/<code>` opens that table.
 
+Every response, the client's and the API's, carries the same security
+headers: a content security policy that allows only the app's own origin
+(plus `data:` images and fonts) and no framing, `X-Content-Type-Options:
+nosniff`, `Referrer-Policy: no-referrer` (table codes ride in the path),
+`X-Frame-Options: DENY`, and HSTS for a year.
+
 A request body may be at most 4 KiB. One network, an IPv4 /24 or an IPv6
 /64, may open 30 tables an hour; further requests are answered 429. The
 count is kept under a hash of a random salt and the network, and the salt,
